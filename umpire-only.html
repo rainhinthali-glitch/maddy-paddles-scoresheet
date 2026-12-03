@@ -2058,6 +2058,7 @@ function updateServingDisplay(){
     : 'Select a role and one player for each team';
   updateCompactRoleIndicators();
   updatePremiumServePanel();
+  publishMaddyLiveScore();
 }
 
 // Visual-only status badges reflect the existing serving state; no scoring logic changes.
@@ -2445,7 +2446,13 @@ function announceMatchPointOnce(){
 function publishMaddyLiveScore(){
   const id=String((state&&state.onlineMatchId)||window.__MADDY_ONLINE_MATCH_ID||localStorage.getItem('maddy_online_match_id')||'');
   if(!id||!state||state.matchSaved||!window.__MADDY_FIREBASE_READY||typeof firebase==='undefined'||!firebase.database)return Promise.resolve(false);
-  const liveScore={matchId:id,scoreA:Number(state.scoreA||0),scoreB:Number(state.scoreB||0),game:Number(state.game||1),status:'in-progress',updatedAt:new Date().toISOString()};
+  const liveScore={matchId:id,scoreA:Number(state.scoreA||0),scoreB:Number(state.scoreB||0),game:Number(state.game||1),status:'in-progress',
+    timeouts:{A:timeoutState.A.used?1:0,B:timeoutState.B.used?1:0},
+    injuryTimeouts:{A:injuryState.A.used?1:0,B:injuryState.B.used?1:0},
+    firstServer:String(state.firstServer||''),firstReceiver:String(state.firstReceiver||''),
+    currentServer:String(state.serverPlayer||''),currentReceiver:String(state.receiverPlayer||''),
+    servingTeam:String(state.serverTeam||''),serverNumber:Number(state.serverNumber||1),
+    target:Number(state.target||11),winBy:String(state.winby||'slide1'),updatedAt:new Date().toISOString()};
   return firebase.database().ref('matches/'+id+'/liveScore').set(liveScore).then(function(){return true;}).catch(function(err){console.warn('MADDY live score sync failed:',err);return false;});
 }
 
@@ -2614,6 +2621,7 @@ function startTimeout(team){
   if(s.used||s.running||state.paused)return;
   s.used=true;s.running=true;s.end=Date.now()+60000;
   beginPause('TIME OUT — '+team,60000,'timeout',team);
+  publishMaddyLiveScore();
   clearInterval(timerIntervals[team]);
   timerIntervals[team]=setInterval(()=>updateTimeoutTimer(team),250);
 }
@@ -2680,6 +2688,7 @@ function startInjuryTimeout(team){
   if(s.used||s.running||state.paused)return;
   s.used=true;s.running=true;s.end=Date.now()+300000;
   beginPause('🩹 INJURY TIMEOUT — '+team,300000,'injury',team);
+  publishMaddyLiveScore();
   clearInterval(injuryIntervals[team]);
   injuryIntervals[team]=setInterval(()=>updateInjuryTimer(team),250);
 }
